@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ma photothèque</title>
+<style>
+:root{--bg:#e9edf0;--card:#fff;--ink:#17252f;--line:#c5ced5;--acc:#0d6b73;--fav:#e2a400}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.4 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header,section{padding:12px 18px}
+header{background:var(--ink);color:#fff}
+h1{margin:0 0 4px;font:600 26px Georgia,serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input,.btn{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink);cursor:pointer}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+#tools{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.it{position:relative;aspect-ratio:1;background:#cfd6db;cursor:pointer;border:4px solid transparent}
+.it.sel{border-color:var(--acc)}
+.it img,.it video{width:100%;height:100%;object-fit:cover;display:block}
+.it span{position:absolute;bottom:0;left:0;right:0;background:#000a;color:#fff;font-size:12px;padding:2px 5px}
+.it b{position:absolute;top:2px;right:6px;font-size:22px;color:#fff;text-shadow:0 0 4px #000}
+.it b.on{color:var(--fav)}
+canvas{max-width:100%;background:#000;display:block;margin-top:8px}
+#editor{display:none}body.editing>section{display:none}body.editing #editor{display:block}
+.page{--bg1:#fff;--tx:#222;width:min(100%,640px);aspect-ratio:var(--ratio);margin:18px auto;position:relative;container-type:inline-size;display:grid;gap:3cqw;padding:5cqw;background:var(--bg1);color:var(--tx);grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.page.n2{grid-template-rows:repeat(2,minmax(0,1fr))}.page.n3{grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}.page.n3 figure:first-of-type{grid-column:span 2}
+.page.n4{grid-template:repeat(2,minmax(0,1fr))/repeat(2,minmax(0,1fr))}
+.noir{--bg1:#111;--tx:#eee}
+.mer{--bg1:linear-gradient(#d9f1fa 55%,#8fd0e0 75%,#f1dfb5 75%);--tx:#064a63}
+.noel{--bg1:radial-gradient(#fff 12%,transparent 14%) 0 0/9cqw 9cqw,#8e1b25;--tx:#fff}
+.mariage{--bg1:linear-gradient(135deg,#fffdf8,#f3e6da);--tx:#7a5b3a}
+.naissance{--bg1:radial-gradient(#fff 20%,transparent 22%) 0 0/7cqw 7cqw,#cfe6f5;--tx:#31506b}
+.kraft{--bg1:repeating-linear-gradient(45deg,#c9a97a 0 3px,#c4a272 3px 6px);--tx:#35230f}
+.nature{--bg1:linear-gradient(160deg,#dfeccd,#6f9560);--tx:#173414}
+.mariage figure,.kraft figure{background:#fff;padding:1.5cqw;color:#333}
+figure{margin:0;display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+figure img{flex:1;min-height:0;width:100%;object-fit:contain}
+.fill figure img{object-fit:cover}
+figcaption{font:italic 3.2cqw Georgia,serif;text-align:center;min-height:1.4em;outline:none}
+figcaption:empty::before{content:"Ajouter une légende";opacity:.45}
+.cover{font:8cqw Georgia,serif;text-align:center}.cover h2{font:inherit;margin:2cqw 0}
+.ui{position:absolute;top:2px;left:2px;display:flex;gap:3px;z-index:1;font:13px system-ui}.ui button,.ui select{padding:2px 7px;font:13px system-ui}
+@media print{
+ body{background:#fff}body>*:not(#editor){display:none!important}
+ #editor>.bar,.ui{display:none!important}#editor{display:block!important;padding:0}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .page{width:var(--w);height:var(--h);margin:0;break-after:page;overflow:hidden}
+ figcaption:empty{visibility:hidden}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>Ma photothèque</h1>
+ <p>Vos fichiers restent sur votre ordinateur : rien n’est envoyé sur internet, et les originaux ne sont jamais modifiés.</p>
+ <div class="bar">
+  <button class="p" id="open">Choisir le dossier du disque dur</button>
+  <input type="file" id="fallback" webkitdirectory multiple hidden>
+  <span id="status">Branchez le disque, puis choisissez son dossier.</span>
+ </div>
+</header>
+<section id="tools" class="bar">
+ <select id="year"></select><select id="month"></select>
+ <select id="type"><option value="">Photos et vidéos</option><option value="image">Photos</option><option value="video">Vidéos</option></select>
+ <select id="show"><option value="">Tout</option><option value="fav">Favoris</option><option value="sel">Sélection</option><option value="dup">Doublons probables</option></select>
+ <button id="all">Sélectionner le résultat</button><button id="none">Désélectionner</button>
+ <strong id="count">0 sélectionné</strong>
+</section>
+<section class="bar">
+ <button class="p" id="copy">Copier la sélection, classée par année et mois</button>
+ <input id="title" placeholder="Titre du livre ou du film">
+ <select id="per"><option value="1">1 photo par page</option><option value="2" selected>2 par page</option><option value="4">4 par page</option></select>
+ <button class="p" id="makeBook">Composer le livre photo</button>
+</section>
+<section class="bar">
+ <label>Secondes par photo <input type="number" id="sec" value="4" min="1" max="20" style="width:70px"></label>
+ <label>Musique <input type="file" id="music" accept="audio/*"></label>
+ <button class="p" id="film">Créer la vidéo</button><button id="stop" hidden>Arrêter</button>
+ <canvas id="cv" width="1280" height="720" hidden></canvas>
+</section>
+<section><div id="grid"></div><p><button id="more" hidden>Afficher la suite</button></p></section>
+<section id="editor">
+ <div class="bar">
+  <button id="back">Retour aux photos</button>
+  <select id="format"><option value="210,297">Livre portrait (A4)</option><option value="297,210">Livre paysage (A4)</option><option value="210,210">Livre carré 21 × 21</option></select>
+  <label>Fond <select id="theme"><option value="blanc">Blanc classique</option><option value="noir">Noir</option><option value="mer">Vacances à la mer</option><option value="noel">Noël</option><option value="mariage">Mariage</option><option value="naissance">Naissance</option><option value="kraft">Voyage (kraft)</option><option value="nature">Nature</option></select></label>
+  <label><input type="checkbox" id="fill"> Remplir les cadres (recadre)</label>
+  <button id="dates">Dates en légende</button>
+  <button class="p" id="pdf">Enregistrer en PDF</button>
+ </div>
+ <div id="book"></div>
+</section>
+<style id="paper"></style>
+<script>
+const $=id=>document.getElementById(id);
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+let items=[],limit=200,stopped=false;
+const say=t=>$('status').textContent=t;
+const url=i=>i.url||(i.url=URL.createObjectURL(i.file));
+
+async function exifDate(f){
+ if(!/\.jpe?g$/i.test(f.name))return null;
+ const t=new TextDecoder('latin1').decode(await f.slice(0,131072).arrayBuffer());
+ const m=t.match(/((?:19|20)\d\d):([01]\d):([0-3]\d) ([0-2]\d):([0-5]\d):([0-5]\d)/);
+ return m?new Date(m[1],m[2]-1,m[3],m[4],m[5],m[6]):null;
+}
+async function add(file){
+ const kind=/\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name)?'image':/\.(mp4|mov|m4v|webm)$/i.test(file.name)?'video':null;
+ if(!kind||file.name.startsWith('._'))return;
+ let date=null;try{date=await exifDate(file)}catch(e){}
+ items.push({file,kind,date:date||new Date(file.lastModified),sel:false,fav:false});
+ if(items.length%100==0)say(items.length+' fichiers trouvés…');
+}
+async function walk(dir){
+ try{for await(const h of dir.values()){
+  if(h.name.startsWith('.')||h.name.startsWith('$'))continue;
+  if(h.kind=='directory')await walk(h);else await add(await h.getFile());
+ }}catch(e){console.warn(dir.name,e)}
+}
+function reset(){items.forEach(i=>i.url&&URL.revokeObjectURL(i.url));items=[]}
+async function done(){
+ items.sort((a,b)=>a.date-b.date);
+ const groups={};
+ items.forEach(i=>(groups[i.file.size]||=[]).push(i));
+ for(const g of Object.values(groups)){
+  if(g.length<2)continue;
+  const seen={};
+  for(const i of g){
+   try{
+    const h=await crypto.subtle.digest('SHA-1',await i.file.slice(0,65536).arrayBuffer());
+    const k=new Uint8Array(h).join();
+    if(seen[k]){i.dup=seen[k].dup=true}else seen[k]=i;
+   }catch(e){}
+  }
+ }
+ $('year').innerHTML='<option value="">Toutes les années</option>'+[...new Set(items.map(i=>i.date.getFullYear()))].map(y=>`<option>${y}</option>`).join('');
+ say(items.length+' photos et vidéos');render();
+}
+$('open').onclick=async()=>{
+ if(!window.showDirectoryPicker)return $('fallback').click();
+ let d;try{d=await showDirectoryPicker()}catch(e){return}
+ reset();say('Lecture du disque…');await walk(d);done();
+};
+$('fallback').onchange=async e=>{reset();say('Lecture du disque…');for(const f of e.target.files)await add(f);done()};
+
+function filtered(){
+ const y=$('year').value,m=$('month').value,t=$('type').value,s=$('show').value;
+ return items.filter(i=>(!y||i.date.getFullYear()==y)&&(!m||i.date.getMonth()==m-1)&&(!t||i.kind==t)&&(!s||i[s]));
+}
+const obs=new IntersectionObserver(es=>es.forEach(e=>{
+ const m=e.target.firstChild;
+ if(e.isIntersecting)m.src=url(e.target.item)+(e.target.item.kind=='video'?'#t=0.5':'');
+ else m.removeAttribute('src');
+}),{rootMargin:'300px'});
+function count(){const n=items.filter(i=>i.sel).length;$('count').textContent=n+' sélectionné'+(n>1?'s':'')}
+function render(){
+ obs.disconnect();$('grid').innerHTML='';
+ const list=filtered();
+ list.slice(0,limit).forEach(i=>{
+  const d=document.createElement('div');d.className='it'+(i.sel?' sel':'');d.item=i;d.title=i.file.name;
+  const m=document.createElement(i.kind=='image'?'img':'video');if(i.kind=='video'){m.preload='metadata';m.muted=true}
+  const s=document.createElement('span');s.textContent=(i.kind=='video'?'▶ ':'')+i.date.toLocaleDateString('fr-FR');
+  const b=document.createElement('b');b.textContent='★';b.className=i.fav?'on':'';
+  b.onclick=e=>{e.stopPropagation();i.fav=!i.fav;b.className=i.fav?'on':''};
+  d.onclick=()=>{i.sel=!i.sel;d.classList.toggle('sel');count()};
+  d.append(m,s,b);$('grid').append(d);obs.observe(d);
+ });
+ $('more').hidden=list.length<=limit;count();
+}
+$('month').innerHTML='<option value="">Tous les mois</option>'+MOIS.map((m,k)=>`<option value="${k+1}">${m}</option>`).join('');
+['year','month','type','show'].forEach(id=>$(id).onchange=()=>{limit=200;render()});
+$('more').onclick=()=>{limit+=200;render()};
+$('all').onclick=()=>{filtered().forEach(i=>i.sel=true);render()};
+$('none').onclick=()=>{items.forEach(i=>i.sel=false);render()};
+const chosen=()=>{const l=items.filter(i=>i.sel);if(!l.length)alert('Sélectionnez d’abord des photos ou des vidéos.');return l};
+
+$('copy').onclick=async()=>{
+ const l=chosen();if(!l.length)return;
+ if(!window.showDirectoryPicker)return alert('La copie classée nécessite Chrome ou Edge sur ordinateur.');
+ let root;try{root=await showDirectoryPicker({mode:'readwrite'})}catch(e){return}
+ let ok=0,fail=0;
+ for(const i of l){
+  try{
+   const y=await root.getDirectoryHandle(String(i.date.getFullYear()),{create:true});
+   const mo=i.date.getMonth();
+   const dir=await y.getDirectoryHandle(String(mo+1).padStart(2,'0')+' '+MOIS[mo],{create:true});
+   let name=i.file.name,n=1,same=false;
+   while(true){
+    let old;try{old=await(await dir.getFileHandle(name)).getFile()}catch(e){if(e.name=='NotFoundError')break;throw e}
+    if(old.size==i.file.size&&old.lastModified>=i.file.lastModified){same=true;break}
+    name=i.file.name.replace(/(\.[^.]+)$/,` (${++n})$1`);
+   }
+   if(!same){const w=await(await dir.getFileHandle(name,{create:true})).createWritable();await i.file.stream().pipeTo(w)}
+   ok++;
+  }catch(e){fail++}
+  say(`Copie : ${ok+fail} / ${l.length}`);
+ }
+ say(`${ok} fichiers classés, ${fail} en échec.`);
+};
+
+let pics=[],sizes=[],themes=[];
+const key=i=>'photo:'+i.file.name+'|'+i.file.size;
+const save=i=>{try{localStorage.setItem(key(i),JSON.stringify({cap:i.cap,rot:i.rot}))}catch(e){}};
+async function src(i){
+ if(!i.rot)return url(i);
+ if(i.rurl&&i.rdone==i.rot)return i.rurl;
+ const m=new Image();m.src=url(i);await m.decode();
+ const r=Math.min(1,2600/Math.max(m.naturalWidth,m.naturalHeight)),w=m.naturalWidth*r,h=m.naturalHeight*r,side=i.rot%180;
+ const c=document.createElement('canvas');c.width=side?h:w;c.height=side?w:h;
+ const x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(i.rot*Math.PI/180);x.drawImage(m,-w/2,-h/2,w,h);
+ const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.92));
+ if(i.rurl)URL.revokeObjectURL(i.rurl);
+ i.rdone=i.rot;return i.rurl=URL.createObjectURL(blob);
+}
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const btn=(t,title,fn)=>el('button',{textContent:t,title,onclick:fn});
+function figure(i,k){
+ const img=el('img');src(i).then(u=>img.src=u).catch(()=>img.alt=i.file.name);
+ const cap=el('figcaption',{textContent:i.cap||'',contentEditable:'true'});
+ cap.oninput=()=>{i.cap=cap.textContent;if(!i.cap)cap.innerHTML='';save(i)};
+ const move=d=>{const j=k+d;if(pics[j]){[pics[k],pics[j]]=[pics[j],pics[k]];book()}};
+ return el('figure',{},el('div',{className:'ui'},
+  btn('↻','Pivoter',()=>{i.rot=((i.rot||0)+90)%360;save(i);book()}),
+  btn('◀','Avancer dans le livre',()=>move(-1)),btn('▶','Reculer dans le livre',()=>move(1)),
+  btn('✕','Retirer du livre',()=>{pics.splice(k,1);book()})),img,cap);
+}
+function book(){
+ const box=$('book'),y=scrollY,[w,h]=$('format').value.split(',');
+ $('paper').textContent=`@page{size:${w}mm ${h}mm;margin:0}:root{--w:${w}mm;--h:${h}mm;--ratio:${w}/${h}}`;
+ const theme=$('theme').value,cover=el('div',{className:'page cover '+theme});
+ const t=el('h2',{textContent:$('title').value||'Mes souvenirs',contentEditable:'true'});
+ t.oninput=()=>$('title').value=t.textContent;
+ cover.style.gridTemplateRows='minmax(0,1fr) auto';
+ if(pics[0]){const m=el('img',{style:'width:100%;height:100%;object-fit:contain;min-height:0'});src(pics[0]).then(u=>m.src=u);cover.append(m)}
+ cover.append(t);box.replaceChildren(cover);
+ for(let k=0,p=0;k<pics.length;p++){
+  const n=sizes[p]||+$('per').value;
+  const page=el('div',{className:`page n${Math.min(n,pics.length-k)} ${themes[p]||theme}${$('fill').checked?' fill':''}`});
+  const layout=el('select',{title:'Mise en page'});
+  [1,2,3,4].forEach(v=>layout.append(new Option(v+(v>1?' photos':' photo'),v)));
+  layout.value=n;layout.onchange=()=>{sizes[p]=+layout.value;book()};
+  const bg=$('theme').cloneNode(true);bg.removeAttribute('id');bg.value=themes[p]||theme;bg.onchange=()=>{themes[p]=bg.value;book()};
+  const ui=el('div',{className:'ui'},layout,bg);ui.style.cssText='top:-16px';
+  page.append(ui);
+  pics.slice(k,k+n).forEach((i,j)=>page.append(figure(i,k+j)));
+  k+=n;box.append(page);
+ }
+ scrollTo(0,y);
+}
+$('makeBook').onclick=()=>{
+ const l=chosen().filter(i=>i.kind=='image');if(!l.length)return;
+ pics=l;sizes=[];themes=[];
+ l.forEach(i=>{try{Object.assign(i,JSON.parse(localStorage.getItem(key(i))))}catch(e){}});
+ document.body.classList.add('editing');book();scrollTo(0,0);
+};
+$('back').onclick=()=>document.body.classList.remove('editing');
+['format','fill'].forEach(id=>$(id).onchange=book);
+$('theme').onchange=()=>{themes=[];book()};
+$('dates').onclick=()=>{pics.forEach(i=>{if(!i.cap){i.cap=i.date.toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});save(i)}});book()};
+$('pdf').onclick=async()=>{await Promise.all(pics.map(src));await Promise.all([...$('book').querySelectorAll('img')].map(m=>m.decode().catch(()=>{})));print()};
+
+const cv=$('cv'),ctx=cv.getContext('2d');
+function draw(m,w,h,alpha=1){
+ const r=Math.min(cv.width/w,cv.height/h);
+ ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.globalAlpha=alpha;ctx.drawImage(m,(cv.width-w*r)/2,(cv.height-h*r)/2,w*r,h*r);ctx.globalAlpha=1;
+}
+const frames=fn=>new Promise(res=>{const t0=performance.now();(function f(){if(stopped||fn((performance.now()-t0)/1000))return res();requestAnimationFrame(f)})()});
+$('stop').onclick=()=>stopped=true;
+$('film').onclick=async()=>{
+ const l=chosen();if(!l.length)return;
+ stopped=false;cv.hidden=false;$('stop').hidden=false;$('film').disabled=true;
+ const ac=new AudioContext(),out=ac.createMediaStreamDestination();
+ const silence=ac.createConstantSource();silence.offset.value=0;silence.connect(out);silence.start();
+ let music;
+ if($('music').files[0]){
+  music=new Audio(URL.createObjectURL($('music').files[0]));music.loop=true;
+  const g=ac.createGain();g.gain.value=.5;ac.createMediaElementSource(music).connect(g).connect(out);music.play().catch(()=>{});
+ }
+ const stream=cv.captureStream(30);stream.addTrack(out.stream.getAudioTracks()[0]);
+ const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),chunks=[];
+ rec.ondataavailable=e=>chunks.push(e.data);
+ draw(cv,1,1,0);rec.start(1000);
+ const title=$('title').value;
+ if(title)await frames(t=>{ctx.fillStyle='#000';ctx.fillRect(0,0,1280,720);ctx.fillStyle='#fff';ctx.font='56px Georgia';ctx.textAlign='center';ctx.fillText(title,640,370,1200);return t>3});
+ let k=0;
+ for(const i of l){
+  if(stopped)break;
+  say(`Montage : ${++k} / ${l.length}. Gardez cet onglet affiché.`);
+  try{
+   if(i.kind=='image'){
+    const m=new Image();m.src=await src(i);await m.decode();
+    const d=+$('sec').value||4;
+    await frames(t=>{draw(m,m.naturalWidth,m.naturalHeight,Math.min(1,t/.6));return t>=d});
+   }else{
+    const v=document.createElement('video');v.src=url(i);
+    ac.createMediaElementSource(v).connect(out);
+    await v.play();
+    await frames(()=>{draw(v,v.videoWidth,v.videoHeight);return v.ended||v.error});
+    v.pause();
+   }
+  }catch(e){console.warn(i.file.name,e)}
+ }
+ rec.onstop=()=>{
+  const ext=type.includes('mp4')?'mp4':'webm',a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(chunks,{type}));a.download=(title||'mon-film')+'.'+ext;a.click();
+  say('Vidéo enregistrée dans vos téléchargements.');
+ };
+ rec.stop();music?.pause();ac.close();$('stop').hidden=true;$('film').disabled=false;
+};
+</script>
+</body>
+</html>
